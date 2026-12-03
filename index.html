@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Smart Library DBMS — MySQL Capstone Project</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    body { font-family: 'Inter', system-ui, sans-serif; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen">
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-lg bg-indigo-600 text-white flex items-center justify-center">
+          <i data-lucide="database" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h1 class="font-bold text-slate-900 text-base sm:text-lg leading-tight">Smart Library DBMS</h1>
+          <p class="text-xs text-slate-500">Flask + MySQL Relational Capstone</p>
+        </div>
+      </div>
+      <nav class="flex items-center gap-1 sm:gap-2 overflow-x-auto">
+        <button data-tab="dashboard" class="tab-btn px-3 py-1.5 rounded-lg text-sm font-medium bg-indigo-50 text-indigo-700">Dashboard</button>
+        <button data-tab="books" class="tab-btn px-3 py-1.5 rounded-lg text-sm font-medium text-slate-600 hover:bg-slate-100">Books</button>
+        <button data-tab="members" class="tab-btn px-3 py-1.5 rounded-lg text-sm font-medium text-slate-600 hover:bg-slate-100">Members</button>
+        <button data-tab="loans" class="tab-btn px-3 py-1.5 rounded-lg text-sm font-medium text-slate-600 hover:bg-slate-100">Issue / Return</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+    <div id="toast" class="hidden fixed bottom-5 right-5 z-50 bg-slate-900 text-white px-4 py-3 rounded-xl shadow-lg text-sm font-medium"></div>
+
+    <section id="tab-dashboard" class="tab-panel space-y-6">
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-4" id="stats-grid"></div>
+      <div class="bg-white rounded-xl border border-slate-200 p-5">
+        <h2 class="text-base font-semibold mb-3">Recent Circulation Activity</h2>
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm text-left">
+            <thead class="text-xs uppercase text-slate-500 border-b border-slate-200">
+              <tr>
+                <th class="py-2.5 pr-4">Book</th>
+                <th class="py-2.5 pr-4">Member</th>
+                <th class="py-2.5 pr-4">Due Date</th>
+                <th class="py-2.5">Status</th>
+              </tr>
+            </thead>
+            <tbody id="recent-loans-body" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-books" class="tab-panel hidden space-y-5">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <input id="book-search" type="text" placeholder="Search by title, author, ISBN..." class="w-full sm:w-80 px-3.5 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        <button id="open-book-modal" class="px-4 py-2 rounded-lg bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700">+ Add Book</button>
+      </div>
+      <div class="bg-white rounded-xl border border-slate-200 overflow-x-auto">
+        <table class="w-full text-sm text-left">
+          <thead class="text-xs uppercase text-slate-500 bg-slate-50 border-b border-slate-200">
+            <tr>
+              <th class="px-4 py-3">ISBN</th>
+              <th class="px-4 py-3">Title</th>
+              <th class="px-4 py-3">Author</th>
+              <th class="px-4 py-3">Category</th>
+              <th class="px-4 py-3">Available</th>
+              <th class="px-4 py-3 text-right">Action</th>
+            </tr>
+          </thead>
+          <tbody id="books-body" class="divide-y divide-slate-100"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="tab-members" class="tab-panel hidden space-y-5">
+      <div class="flex justify-end">
+        <button id="open-member-modal" class="px-4 py-2 rounded-lg bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700">+ Register Member</button>
+      </div>
+      <div class="bg-white rounded-xl border border-slate-200 overflow-x-auto">
+        <table class="w-full text-sm text-left">
+          <thead class="text-xs uppercase text-slate-500 bg-slate-50 border-b border-slate-200">
+            <tr>
+              <th class="px-4 py-3">Name</th>
+              <th class="px-4 py-3">Email</th>
+              <th class="px-4 py-3">Type</th>
+              <th class="px-4 py-3">Active Loans</th>
+              <th class="px-4 py-3">Status</th>
+            </tr>
+          </thead>
+          <tbody id="members-body" class="divide-y divide-slate-100"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="tab-loans" class="tab-panel hidden space-y-6">
+      <form id="issue-form" class="bg-white rounded-xl border border-slate-200 p-5 grid grid-cols-1 sm:grid-cols-4 gap-4 items-end">
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">Select Book</label>
+          <select id="issue-book-select" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm" required></select>
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">Select Member</label>
+          <select id="issue-member-select" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm" required></select>
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">Loan Days</label>
+          <input id="issue-days" type="number" min="1" max="60" value="14" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm" required />
+        </div>
+        <button type="submit" class="px-4 py-2 rounded-lg bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700">Issue Book</button>
+      </form>
+      <div class="bg-white rounded-xl border border-slate-200 overflow-x-auto">
+        <table class="w-full text-sm text-left">
+          <thead class="text-xs uppercase text-slate-500 bg-slate-50 border-b border-slate-200">
+            <tr>
+              <th class="px-4 py-3">Record</th>
+              <th class="px-4 py-3">Book</th>
+              <th class="px-4 py-3">Member</th>
+              <th class="px-4 py-3">Issue Date</th>
+              <th class="px-4 py-3">Due Date</th>
+              <th class="px-4 py-3">Fine</th>
+              <th class="px-4 py-3">Status</th>
+              <th class="px-4 py-3 text-right">Action</th>
+            </tr>
+          </thead>
+          <tbody id="loans-body" class="divide-y divide-slate-100"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <div id="book-modal" class="hidden fixed inset-0 z-40 bg-slate-900/50 flex items-center justify-center p-4">
+    <form id="book-form" class="bg-white rounded-2xl max-w-md w-full p-6 space-y-4">
+      <h3 class="text-lg font-semibold">Add New Book</h3>
+      <input name="isbn" placeholder="ISBN (e.g. 978-0131103627)" required class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm" />
+      <input name="title" placeholder="Book Title" required class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm" />
+      <input name="author_name" placeholder="Author Name" required class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm" />
+      <input name="category_name" placeholder="Category (e.g. Database Systems)" required class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm" />
+      <div class="grid grid-cols-2 gap-3">
+        <input name="published_year" type="number" placeholder="Year" value="2024" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm" />
+        <input name="total_copies" type="number" min="1" placeholder="Copies" value="5" required class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm" />
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button type="button" id="close-book-modal" class="px-4 py-2 rounded-lg border border-slate-300 text-sm">Cancel</button>
+        <button type="submit" class="px-4 py-2 rounded-lg bg-indigo-600 text-white text-sm font-medium">Save Book</button>
+      </div>
+    </form>
+  </div>
+
+  <div id="member-modal" class="hidden fixed inset-0 z-40 bg-slate-900/50 flex items-center justify-center p-4">
+    <form id="member-form" class="bg-white rounded-2xl max-w-md w-full p-6 space-y-4">
+      <h3 class="text-lg font-semibold">Register Member</h3>
+      <input name="full_name" placeholder="Full Name" required class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm" />
+      <input name="email" type="email" placeholder="Email Address" required class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm" />
+      <input name="phone" placeholder="Phone Number" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm" />
+      <select name="membership_type" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm">
+        <option value="Student">Student</option>
+        <option value="Faculty">Faculty</option>
+        <option value="Guest">Guest</option>
+      </select>
+      <div class="flex justify-end gap-2 pt-2">
+        <button type="button" id="close-member-modal" class="px-4 py-2 rounded-lg border border-slate-300 text-sm">Cancel</button>
+        <button type="submit" class="px-4 py-2 rounded-lg bg-indigo-600 text-white text-sm font-medium">Register</button>
+      </div>
+    </form>
+  </div>
+
+  <script>
+    let books = [], members = [], loans = [];
+    const showToast = (msg) => {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      setTimeout(() => el.classList.add('hidden'), 3000);
+    };
+    async function fetchJson(url, options) {
+      const response = await fetch(url, options);
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || `Request failed (${response.status})`);
+      return result;
+    }
+
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(b => {
+          b.classList.remove('bg-indigo-50', 'text-indigo-700');
+          b.classList.add('text-slate-600');
+        });
+        btn.classList.add('bg-indigo-50', 'text-indigo-700');
+        btn.classList.remove('text-slate-600');
+        document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+        document.getElementById('tab-' + btn.dataset.tab).classList.remove('hidden');
+      });
+    });
+
+    async function loadAll(showLoadError = true) {
+      try {
+        const [stats, b, m, l] = await Promise.all([
+          fetchJson('/api/stats'),
+          fetchJson('/api/books'),
+          fetchJson('/api/members'),
+          fetchJson('/api/loans')
+        ]);
+        books = b; members = m; loans = l;
+        document.getElementById('stats-grid').innerHTML = [
+          { label: 'Total Copies', val: stats.total_copies },
+          { label: 'Available Copies', val: stats.available_copies },
+          { label: 'Active Members', val: stats.active_members },
+          { label: 'Overdue Loans', val: stats.overdue_loans }
+        ].map(s => `<div class="bg-white rounded-xl border border-slate-200 p-4"><p class="text-xs text-slate-500">${s.label}</p><p class="text-2xl font-bold mt-1">${s.val}</p></div>`).join('');
+        renderBooks(); renderMembers(); renderLoans();
+      } catch (error) {
+        if (showLoadError) showToast(`Could not load dashboard data: ${error.message}`);
+        return error.message;
+      }
+      return null;
+    }
+
+    function renderBooks() {
+      const q = document.getElementById('book-search').value.toLowerCase();
+      const filtered = books.filter(b => (b.title + b.author_name + b.isbn).toLowerCase().includes(q));
+      document.getElementById('books-body').innerHTML = filtered.map(b => `
+        <tr>
+          <td class="px-4 py-3 font-mono text-xs">${b.isbn}</td>
+          <td class="px-4 py-3 font-medium">${b.title}</td>
+          <td class="px-4 py-3">${b.author_name}</td>
+          <td class="px-4 py-3">${b.category_name}</td>
+          <td class="px-4 py-3">${b.available_copies} / ${b.total_copies}</td>
+          <td class="px-4 py-3 text-right"><button onclick="deleteBook(${b.book_id})" class="text-rose-600 hover:underline text-xs">Delete</button></td>
+        </tr>`).join('');
+      document.getElementById('issue-book-select').innerHTML = books.filter(b => b.available_copies > 0)
+        .map(b => `<option value="${b.book_id}">${b.title} (${b.available_copies} left)</option>`).join('');
+    }
+
+    function renderMembers() {
+      document.getElementById('members-body').innerHTML = members.map(m => `
+        <tr>
+          <td class="px-4 py-3 font-medium">${m.full_name}</td>
+          <td class="px-4 py-3">${m.email}</td>
+          <td class="px-4 py-3">${m.membership_type}</td>
+          <td class="px-4 py-3">${m.active_loans}</td>
+          <td class="px-4 py-3">${m.status}</td>
+        </tr>`).join('');
+      document.getElementById('issue-member-select').innerHTML = members
+        .map(m => `<option value="${m.member_id}">${m.full_name} (${m.membership_type})</option>`).join('');
+    }
+
+    function renderLoans() {
+      document.getElementById('recent-loans-body').innerHTML = loans.slice(0, 5).map(l => `
+        <tr>
+          <td class="py-2.5 pr-4 font-medium">${l.book_title}</td>
+          <td class="py-2.5 pr-4">${l.member_name}</td>
+          <td class="py-2.5 pr-4">${String(l.due_date).slice(0, 10)}</td>
+          <td class="py-2.5">${l.status}</td>
+        </tr>`).join('');
+      document.getElementById('loans-body').innerHTML = loans.map(l => `
+        <tr>
+          <td class="px-4 py-3 font-mono text-xs">#${l.record_id}</td>
+          <td class="px-4 py-3 font-medium">${l.book_title}</td>
+          <td class="px-4 py-3">${l.member_name}</td>
+          <td class="px-4 py-3">${String(l.issue_date).slice(0, 10)}</td>
+          <td class="px-4 py-3">${String(l.due_date).slice(0, 10)}</td>
+          <td class="px-4 py-3">₹${Number(l.fine_amount).toFixed(2)}</td>
+          <td class="px-4 py-3">${l.status}</td>
+          <td class="px-4 py-3 text-right">${l.return_date ? '—' : `<button onclick="returnBook(${l.record_id})" class="px-2.5 py-1 rounded bg-emerald-600 text-white text-xs">Return</button>`}</td>
+        </tr>`).join('');
+    }
+
+    async function deleteBook(id) {
+      await fetch('/api/books/' + id, { method: 'DELETE' });
+      showToast('Book deleted'); loadAll();
+    }
+    async function returnBook(id) {
+      await fetch('/api/loans/return/' + id, { method: 'POST' });
+      showToast('Book returned via sp_return_book'); loadAll();
+    }
+
+    document.getElementById('book-search').addEventListener('input', renderBooks);
+    document.getElementById('open-book-modal').onclick = () => document.getElementById('book-modal').classList.remove('hidden');
+    document.getElementById('close-book-modal').onclick = () => document.getElementById('book-modal').classList.add('hidden');
+    document.getElementById('open-member-modal').onclick = () => document.getElementById('member-modal').classList.remove('hidden');
+    document.getElementById('close-member-modal').onclick = () => document.getElementById('member-modal').classList.add('hidden');
+
+    document.getElementById('book-form').onsubmit = async (e) => {
+      e.preventDefault();
+      const body = Object.fromEntries(new FormData(e.target).entries());
+      await fetch('/api/books', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body) });
+      e.target.reset();
+      document.getElementById('book-modal').classList.add('hidden');
+      showToast('Book added to MySQL'); loadAll();
+    };
+    document.getElementById('member-form').onsubmit = async (e) => {
+      e.preventDefault();
+      const body = Object.fromEntries(new FormData(e.target).entries());
+      try {
+        const res = await fetch('/api/members', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify(body)
+        });
+        const result = await res.json();
+        if (!res.ok) throw new Error(result.error || 'Unable to register member');
+        e.target.reset();
+        document.getElementById('member-modal').classList.add('hidden');
+        const refreshError = await loadAll(false);
+        showToast(refreshError
+          ? `Member registered, but dashboard refresh failed: ${refreshError}`
+          : 'Member registered in MySQL');
+      } catch (error) {
+        showToast(`Could not register member: ${error.message}`);
+      }
+    };
+    document.getElementById('issue-form').onsubmit = async (e) => {
+      e.preventDefault();
+      const res = await fetch('/api/loans/issue', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          book_id: document.getElementById('issue-book-select').value,
+          member_id: document.getElementById('issue-member-select').value,
+          days: document.getElementById('issue-days').value
+        })
+      });
+      if (res.ok) showToast('Book issued via sp_issue_book');
+      else showToast('Error issuing book');
+      loadAll();
+    };
+
+    lucide.createIcons();
+    loadAll();
+  </script>
+</body>
+</html>
